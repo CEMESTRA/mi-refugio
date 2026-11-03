@@ -1297,7 +1297,7 @@
     $("vTexto").textContent = "“" + cur[2] + "”";
     $("vRef").textContent = cur[1];
     $("vNota").textContent = cur[3];
-    $("vShare").href = "https://wa.me/?text=" + encodeURIComponent("“" + cur[2] + "”\n" + cur[1] + " (RVR1960)\n\nMi Refugio · Ganando almas para Cristo");
+    $("vShare").href = "https://wa.me/?text=" + encodeURIComponent("“" + cur[2] + "”\n" + cur[1] + " (RVR1960)\n\n💭 " + cur[3] + "\n\nMi Refugio · Ganando almas para Cristo");
     $("vToast").textContent = "";
   }
   $("vPrev").addEventListener("click", function () { off--; showVerse(); });
@@ -1320,7 +1320,7 @@
       var dlg = $("instDlg"); if (dlg && !dlg.hidden) return;
       if (off !== 0) return;
       $("vdT").textContent = "“" + cur[2] + "”"; $("vdR").textContent = cur[1] + " · RVR1960";
-      $("vdWa").href = "https://wa.me/?text=" + encodeURIComponent("“" + cur[2] + "”\n" + cur[1] + " (RVR1960)\n\nMi Refugio · mirefugioencristo.com");
+      $("vdWa").href = "https://wa.me/?text=" + encodeURIComponent("“" + cur[2] + "”\n" + cur[1] + " (RVR1960)\n\n💭 " + cur[3] + "\n\nMi Refugio · mirefugioencristo.com");
       card.hidden = false; void card.offsetWidth; card.classList.add("on"); marcar();
       setTimeout(function () { if (card.classList.contains("on")) cerrar(); }, 30000);
     }, 1800);
