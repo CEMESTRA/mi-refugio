@@ -993,11 +993,11 @@
             <div class="field"><label for="bDesde">Desde el versículo</label><select id="bDesde"></select></div>
             <div class="field"><label for="bHasta">Hasta el versículo</label><select id="bHasta"></select></div>
           </div>
-          <p class="hint" style="margin:6px 0 8px">Versiones principales: NTV, RVR1960, NVI y TLA.</p>
+          <p class="hint" style="margin:6px 0 8px">La NTV se lee aquí. Para leer otras versiones o compararlas, marca las que quieras (principales: RVR1960, NVI y TLA).</p>
           <fieldset class="vers" id="bVers" aria-label="Versiones de la Biblia"></fieldset>
           <p class="hint" id="bInfo"></p>
           <div class="solo" id="bSolo" hidden><p class="hint">Leer cada versión por separado (se lee mejor en el celular):</p><div class="solo-links" id="bSoloLinks"></div></div>
-          <div class="row"><button class="btn" id="bRead" type="button">Leer la NTV aquí</button><a class="btn alt" id="bGo" href="https://www.biblegateway.com/" target="_blank" rel="noopener">Comparar en BibleGateway</a></div>
+          <div class="row"><button class="btn" id="bRead" type="button">Leer la NTV aquí</button><a class="btn alt" id="bGo" href="https://www.biblegateway.com/" target="_blank" rel="noopener">Leer otras versiones ↗</a><a class="btn alt" id="bCmp" href="https://www.biblegateway.com/" target="_blank" rel="noopener">Comparar versiones ↗</a></div>
         </div>
         <div class="panel">
           <h3>Plan de 21 días en el Evangelio de Juan</h3>
@@ -1434,7 +1434,7 @@
   var AQUI = { NTV: true }, VPRINC = ["NTV", "RVR1960", "NVI", "TLA"];
   VERSIONES.forEach(function (v) {
     var lb = document.createElement("label"); var inp = document.createElement("input"); inp.type = "checkbox"; inp.value = v[0];
-    inp.checked = v[0] === "NTV" || v[0] === "RVR1960";
+    inp.checked = v[0] === "NTV";
     lb.className = (AQUI[v[0]] ? "aqui " : "") + (VPRINC.indexOf(v[0]) > -1 ? "main" : "");
     var sp = document.createElement("span"); sp.textContent = v[0] === "RVA-2015" ? "RVA 2015" : v[0];
     lb.title = v[1]; lb.appendChild(inp); lb.appendChild(sp); vbox.appendChild(lb);
@@ -1446,18 +1446,21 @@
     var libro = LIBROS[Number(sel.value)], cap = parseInt($("bCap").value, 10), d = $("bDesde").value, h = $("bHasta").value, ver = d ? (h && h !== d ? d + "-" + h : d) : "";
     if (checked.length > maxV()) { for (var k = checked.length - 1; k >= maxV(); k--) checked[k].checked = false; checked = checked.slice(0, maxV()); Array.prototype.forEach.call(vbox.querySelectorAll("input"), function (i) { i.disabled = !i.checked && checked.length >= maxV(); }); }
     var ok = checked.length > 0 && cap > 0;
-    var go = $("bGo"), rd = $("bRead");
+    var go = $("bGo"), cmp = $("bCmp"), rd = $("bRead");
+    function bloquear(a) { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); }
     var aqui = checked.filter(function (i) { return AQUI[i.value]; });
     rd.disabled = !aqui.length || !ok;
-    if (!ok) { go.removeAttribute("href"); go.setAttribute("aria-disabled", "true"); $("bInfo").textContent = sel.value === "" ? "Elige un libro, un capítulo y al menos una versión." : "Elige un capítulo y al menos una versión."; return; }
+    if (!ok) { bloquear(go); bloquear(cmp); $("bInfo").textContent = checked.length === 0 ? "Marca al menos una versión." : (sel.value === "" ? "Elige un libro y un capítulo." : "Elige un capítulo."); return; }
     var pasaje = libro[1] + " " + cap + (ver ? ":" + ver : "");
-    go.href = "https://www.biblegateway.com/passage/?search=" + encodeURIComponent(pasaje) + "&version=" + checked.map(function (i) { return i.value; }).join(";");
-    go.removeAttribute("aria-disabled");
-    var vsOtra = checked.map(function (i) { return i.value; }); if (vsOtra.length === 1 && vsOtra[0] === "NTV") vsOtra.push("RVR1960");
-    $("rOtra").href = "https://www.biblegateway.com/passage/?search=" + encodeURIComponent(pasaje) + "&version=" + vsOtra.join(";");
+    var otras = checked.filter(function (i) { return !AQUI[i.value]; }).map(function (i) { return i.value; });
+    var base = "https://www.biblegateway.com/passage/?search=" + encodeURIComponent(pasaje) + "&version=";
+    go.href = base + (otras.length ? otras.join(";") : "RVR1960"); go.removeAttribute("aria-disabled");
+    if (checked.length > 1) { cmp.href = base + checked.map(function (i) { return i.value; }).join(";"); cmp.removeAttribute("aria-disabled"); cmp.title = ""; }
+    else { bloquear(cmp); cmp.title = "Marca otra versión para compararla"; }
+    $("rOtra").href = base + (otras.length ? otras.join(";") : "RVR1960");
     var info = "Pasaje: " + libro[0] + " " + cap + (ver ? ":" + ver : "") + ".";
     info += aqui.length ? " La NTV se lee aquí." : " Para leer aquí, marca la NTV.";
-    info += " " + (checked.length > 1 ? "Las " + checked.length + " versiones marcadas se comparan en BibleGateway." : "Se puede abrir también en BibleGateway.");
+    info += checked.length > 1 ? " Con “Comparar versiones” ves las " + checked.length + " marcadas juntas." : " Marca otra versión si quieres compararla con la NTV.";
     $("bInfo").textContent = info;
     var solo = $("bSolo"), links = $("bSoloLinks"); links.innerHTML = "";
     if (checked.length > 1) {
