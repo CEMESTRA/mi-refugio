@@ -423,7 +423,21 @@
   .vrow:first-child { border-top: 0; }
   .vn { font-family: var(--font-display); font-weight: 800; color: var(--accent); font-size: 0.95rem; padding-top: 3px; text-align: right; padding-right: 6px; }
   .vcols { display: grid; gap: 10px 24px; grid-template-columns: 1fr; min-width: 0; }
-  .vcols p { margin: 0; font-size: 1.06rem; line-height: 1.7; min-width: 0; overflow-wrap: anywhere; }
+  .reader-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .rt-grp { display: flex; gap: 8px; }
+  #rSaved { display: inline-block; }
+  .reader-tools .btn { width: auto; padding: 9px 14px; min-height: 42px; font-size: 0.9rem; }
+  .vrow { cursor: pointer; border-radius: 12px; transition: background .2s; -webkit-tap-highlight-color: transparent; }
+  .vrow:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .vrow.hl { background: rgba(255, 205, 40, 0.30); box-shadow: inset 4px 0 0 #E0A800; }
+  .rlist { display: grid; gap: 8px; margin: 4px 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); }
+  .rlist .it { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+  .rlist .it:last-child { border-bottom: 0; padding-bottom: 0; }
+  .rlist .it b { color: var(--accent); }
+  .rlist .it p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+  .rlist .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .rlist .acts .btn { width: auto; padding: 6px 12px; min-height: 36px; font-size: 0.85rem; }
+  .vcols p { margin: 0; font-size: calc(1.06rem * var(--rfs, 1)); line-height: 1.7; min-width: 0; overflow-wrap: anywhere; }
   .vlab { display: block; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: var(--muted); margin-bottom: 2px; }
   .vcols.solo-col .vlab { display: none; }
   .vcols.mult p + p { padding-top: 10px; border-top: 1px dashed var(--line); }
@@ -980,6 +994,15 @@
             <button class="btn alt small" type="button" id="rClose">Cerrar</button>
           </div>
         </div>
+        <div class="reader-tools">
+          <div class="rt-grp" role="group" aria-label="Tamaño de la letra">
+            <button class="btn alt small" type="button" id="rFm" aria-label="Letra más pequeña">A−</button>
+            <button class="btn alt small" type="button" id="rFp" aria-label="Letra más grande">A+</button>
+          </div>
+          <button class="btn alt small" type="button" id="rSaved" aria-expanded="false" aria-controls="rList">★ Mis resaltados (<span id="rCnt">0</span>)</button>
+        </div>
+        <div id="rList" class="rlist" hidden></div>
+        <p class="hint" id="rTip">Toca un versículo para resaltarlo; queda guardado en este dispositivo.</p>
         <div id="rBody" class="reader-body"></div>
         <p class="hint" id="rNote"></p>
       </div>
@@ -1669,8 +1692,50 @@
       return obj;
     });
   }
+  /* Resaltados y tamaño de letra (se guardan en este dispositivo) */
+  var RES = {}, FS = [0.9, 1, 1.15, 1.3, 1.5, 1.75], fsI = 1;
+  try { RES = JSON.parse(localStorage.getItem("refugio-resaltes")) || {}; } catch (e) { RES = {}; }
+  try { var gs = parseInt(localStorage.getItem("refugio-letra"), 10); if (gs >= 0 && gs < FS.length) fsI = gs; } catch (e) {}
+  function guardarRes() { try { localStorage.setItem("refugio-resaltes", JSON.stringify(RES)); } catch (e) {} }
+  function aplicarLetra() {
+    $("bReader").style.setProperty("--rfs", FS[fsI]);
+    $("rFm").disabled = fsI === 0; $("rFp").disabled = fsI === FS.length - 1;
+    try { localStorage.setItem("refugio-letra", String(fsI)); } catch (e) {}
+  }
+  $("rFm").addEventListener("click", function () { if (fsI > 0) { fsI--; aplicarLetra(); } });
+  $("rFp").addEventListener("click", function () { if (fsI < FS.length - 1) { fsI++; aplicarLetra(); } });
+  aplicarLetra();
+  function pintarRes() {
+    var ks = Object.keys(RES).sort(function (a, b) { var x = RES[a], y = RES[b]; return x.i - y.i || x.c - y.c || x.v - y.v; });
+    $("rCnt").textContent = ks.length;
+    var box = $("rList"); box.innerHTML = "";
+    if (!ks.length) { var e = document.createElement("p"); e.className = "hint"; e.textContent = "Aún no has resaltado versículos. Toca uno para guardarlo aquí."; box.appendChild(e); return; }
+    ks.forEach(function (k) {
+      var r = RES[k], it = document.createElement("div"); it.className = "it";
+      var b = document.createElement("b"); b.textContent = LIBROS[r.i][0] + " " + r.c + ":" + r.v + " · NTV"; it.appendChild(b);
+      var p = document.createElement("p"); p.textContent = r.x; it.appendChild(p);
+      var a = document.createElement("div"); a.className = "acts";
+      var ir = document.createElement("button"); ir.type = "button"; ir.className = "btn alt small"; ir.textContent = "Leer capítulo";
+      ir.addEventListener("click", function () {
+        sel.value = String(r.i); fillCaps(r.c); fillDesde(""); $("bReader").hidden = false; paintBiblia(); renderReader();
+        var rd = $("bReader"); if (rd.scrollIntoView) rd.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      var cp = document.createElement("button"); cp.type = "button"; cp.className = "btn alt small"; cp.textContent = "Copiar";
+      cp.addEventListener("click", function () {
+        var t = "“" + r.x + "” — " + LIBROS[r.i][0] + " " + r.c + ":" + r.v + " (NTV)";
+        try { navigator.clipboard.writeText(t).then(function () { cp.textContent = "¡Copiado!"; setTimeout(function () { cp.textContent = "Copiar"; }, 1500); }, function () {}); } catch (e) {}
+      });
+      var q = document.createElement("button"); q.type = "button"; q.className = "btn alt small"; q.textContent = "Quitar";
+      q.addEventListener("click", function () { delete RES[k]; guardarRes(); pintarRes(); if (!$("bReader").hidden) renderReader(); });
+      a.appendChild(ir); a.appendChild(cp); a.appendChild(q); it.appendChild(a); box.appendChild(it);
+    });
+  }
+  $("rSaved").addEventListener("click", function () {
+    var l = $("rList"); l.hidden = !l.hidden; $("rSaved").setAttribute("aria-expanded", String(!l.hidden)); if (!l.hidden) pintarRes();
+  });
+  pintarRes();
   function renderReader() {
-    if (sel.value === "" || !$("bCap").value) return;
+    if (sel.value === ""|| !$("bCap").value) return;
     var box = $("bReader"), body = $("rBody"), token = ++rToken;
     var idx = Number(sel.value), cap = parseInt($("bCap").value, 10), d = parseInt($("bDesde").value, 10) || 0, h = parseInt($("bHasta").value, 10) || d;
     var ntvOn = !!vbox.querySelector('input[value="NTV"]:checked');
@@ -1695,6 +1760,19 @@
         p.orden.forEach(function (n) {
           if (n < ini || n > fin) return;
           var row = document.createElement("div"); row.className = "vrow";
+          var hk = idx + ":" + cap + ":" + n; row.setAttribute("tabindex", "0"); row.setAttribute("role", "button");
+          row.setAttribute("aria-pressed", RES[hk] ? "true" : "false"); if (RES[hk]) row.classList.add("hl");
+          (function (row, hk, n) {
+            function tog() {
+              var sob = window.getSelection && String(window.getSelection()); if (sob) return;
+              if (RES[hk]) delete RES[hk]; else RES[hk] = { i: idx, c: cap, v: n, x: p.vs[n], t: Date.now() };
+              guardarRes(); row.classList.toggle("hl", !!RES[hk]); row.setAttribute("aria-pressed", RES[hk] ? "true" : "false");
+              try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
+              pintarRes();
+            }
+            row.addEventListener("click", tog);
+            row.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(); } });
+          })(row, hk, n);
           var vn = document.createElement("span"); vn.className = "vn"; vn.textContent = n; row.appendChild(vn);
           var cols = document.createElement("div"); cols.className = "vcols solo-col";
           var pp = document.createElement("p"); pp.textContent = p.vs[n]; cols.appendChild(pp); row.appendChild(cols); body.appendChild(row);
