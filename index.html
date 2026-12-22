@@ -805,6 +805,7 @@
           <button class="btn alt small" id="vPrev" type="button">← Ayer</button>
           <button class="btn alt small" id="vHoy" type="button">Hoy</button>
           <button class="btn small" id="vCopy" type="button">Copiar</button>
+          <button class="btn small" id="vImg" type="button">Descargar imagen</button>
           <a class="btn wa small" id="vShare" href="https://wa.me/" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#wa"/></svg>Compartir por WhatsApp</a>
         </div>
         <p class="toast" id="vToast" role="status"></p>
@@ -1665,6 +1666,236 @@
   $("vHoy").addEventListener("click", function () { off = 0; showVerse(); });
   $("vCopy").addEventListener("click", function () { copyText("“" + cur[2] + "” " + cur[1] + " (RVR1960)", $("vToast"), "Versículo copiado."); });
   showVerse();
+
+  /* ====== Imagen del versículo del día (se dibuja en el dispositivo, sin enviar nada) ====== */
+  (function () {
+    var W = 1080, H = 1350, CT = 560;
+    var MOTIVOS = [
+      ["cruz", ["cruz", "salvacion", "salvar", "salvo", "redent", "cordero", "perdon", "gracia", "resucit", "sangre", "pecad", "arrepent", "vida eterna", "rescate", "evangelio", "invitacion", "hijo de dios"]],
+      ["pastor", ["pastor", "oveja", "rebano", "apacent"]],
+      ["agua", ["agua", "rio", "mar ", "paz", "quiet", "silencio", "reposa", "descanso", "calma", "tranquil", "manantial", "sed "]],
+      ["camino", ["camino", "senda", "guia", "direccion", "pasos", "encamina", "rumbo"]],
+      ["arbol", ["arbol", "fruto", "sembr", "cosech", "semilla", "plantad", "crec", "raiz", "fruct"]],
+      ["noche", ["noche", "dormir", "acostar", "tinieblas", "oscur", "estrella", "luna", "madrugada"]],
+      ["palabra", ["palabra", "escritura", "biblia", "libro", "meditar", "dichos", "ensen", "sabidur"]],
+      ["amor", ["amor", "amo ", "amad", "corazon", "consuel", "misericord", "compasion", "ternura", "abraz", "amigo"]],
+      ["luz", ["luz", "alumbr", "lumbrera", "lampara", "resplandec", "amanec", "manana", "esperanza", "nuevo", "nueva"]],
+      ["paloma", ["espiritu", "paloma", "alas", "aguila", "aves", "libre", "libertad"]],
+      ["montana", ["roca", "monte", "montan", "fortaleza", "torre", "refugio", "castillo", "escudo", "fuerza", "valent", "firme", "animo", "esforz", "miedo", "temor", "temas", "temer"]]
+    ];
+    var FALLBACK = ["luz", "montana", "paloma", "agua", "camino", "luz", "amor", "cruz"];
+    function norm(s) { return (" " + s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+    function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+    function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+    function motivo(v) {
+      var tema = norm(v[0]), resto = norm(v[1] + " " + v[2] + " " + v[3]), best = null, bs = 0;
+      MOTIVOS.forEach(function (m) {
+        var s = 0; m[1].forEach(function (k) { var kk = " " + k; if (tema.indexOf(kk) >= 0) s += 4; if (resto.indexOf(kk) >= 0) s += 1; });
+        if (s > bs) { bs = s; best = m[0]; }
+      });
+      return best || FALLBACK[hash(v[1]) % FALLBACK.length];
+    }
+    function lg(c, y0, y1, st) { var g = c.createLinearGradient(0, y0, 0, y1); st.forEach(function (s) { g.addColorStop(s[0], s[1]); }); return g; }
+    function glow(c, x, y, r, rgb, a) { var g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, "rgba(" + rgb + "," + a + ")"); g.addColorStop(1, "rgba(" + rgb + ",0)"); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    function cloud(c, x, y, s, a) {
+      c.fillStyle = "rgba(255,255,255," + a + ")";
+      [[0, 0, 1, .5], [-.62, .14, .68, .36], [.64, .12, .8, .4], [.12, -.22, .62, .42]].forEach(function (p) { c.beginPath(); c.ellipse(x + p[0] * s, y + p[1] * s, p[2] * s, p[3] * s, 0, 0, 6.2832); c.fill(); });
+    }
+    function hills(c, base, amp, col, seed, bottom) {
+      var r = rng(seed), p1 = r() * 6, p2 = r() * 6, f1 = 0.004 + r() * 0.003, f2 = 0.011 + r() * 0.004;
+      c.fillStyle = col; c.beginPath(); c.moveTo(0, bottom);
+      for (var x = 0; x <= W; x += 12) c.lineTo(x, base + Math.sin(x * f1 + p1) * amp + Math.sin(x * f2 + p2) * amp * 0.35);
+      c.lineTo(W, bottom); c.closePath(); c.fill();
+    }
+    function rays(c, x, y, n, len, a, rgb) {
+      for (var i = 0; i < n; i++) {
+        var ang = -Math.PI + (i + 0.5) * Math.PI / n, w = 0.05;
+        c.fillStyle = "rgba(" + rgb + "," + a + ")"; c.beginPath(); c.moveTo(x, y);
+        c.lineTo(x + Math.cos(ang - w) * len, y + Math.sin(ang - w) * len); c.lineTo(x + Math.cos(ang + w) * len, y + Math.sin(ang + w) * len); c.closePath(); c.fill();
+      }
+    }
+    function sun(c, x, y, r) { glow(c, x, y, r * 5, "255,236,190", .55); glow(c, x, y, r * 2.4, "255,246,214", .8); c.fillStyle = "#FFF8E1"; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); }
+    function dove(c, x, y, s, rot) {
+      c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s);
+      c.shadowColor = "rgba(50,50,120,.28)"; c.shadowBlur = 22; c.fillStyle = "#fff";
+      c.beginPath(); c.moveTo(-70, 14); c.bezierCurveTo(-30, -22, 30, -24, 62, -38); c.bezierCurveTo(52, -6, 36, 16, 4, 28); c.bezierCurveTo(-18, 34, -50, 32, -70, 14); c.fill();
+      c.beginPath(); c.moveTo(-14, -8); c.bezierCurveTo(-36, -78, 16, -124, 78, -112); c.bezierCurveTo(56, -78, 40, -34, 28, 0); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(-60, 14); c.lineTo(-118, 36); c.lineTo(-106, 10); c.lineTo(-120, -4); c.lineTo(-64, 0); c.closePath(); c.fill();
+      c.beginPath(); c.arc(64, -36, 14, 0, 6.2832); c.fill();
+      c.shadowBlur = 0; c.fillStyle = "#F2B866"; c.beginPath(); c.moveTo(76, -40); c.lineTo(96, -34); c.lineTo(76, -30); c.closePath(); c.fill();
+      c.fillStyle = "#3b3552"; c.beginPath(); c.arc(67, -39, 2.6, 0, 6.2832); c.fill();
+      c.restore();
+    }
+    function sheep(c, x, y, s) {
+      c.save(); c.translate(x, y); c.scale(s, s);
+      c.fillStyle = "#4b4468"; c.fillRect(-26, 20, 8, 26); c.fillRect(-4, 22, 8, 24); c.fillRect(20, 20, 8, 26); c.fillRect(38, 22, 8, 24);
+      c.fillStyle = "#FFFFFF"; c.shadowColor = "rgba(60,50,110,.22)"; c.shadowBlur = 10;
+      [[0, 0, 40], [-34, 8, 28], [34, 6, 30], [12, -22, 26], [-18, -18, 24], [50, -10, 22]].forEach(function (p) { c.beginPath(); c.arc(p[0], p[1], p[2], 0, 6.2832); c.fill(); });
+      c.shadowBlur = 0; c.fillStyle = "#4b4468"; c.beginPath(); c.ellipse(-62, -2, 20, 17, -0.25, 0, 6.2832); c.fill();
+      c.beginPath(); c.ellipse(-52, -20, 7, 12, -0.6, 0, 6.2832); c.fill();
+      c.fillStyle = "#fff"; c.beginPath(); c.arc(-68, -6, 2.4, 0, 6.2832); c.fill();
+      c.restore();
+    }
+    function heart(c, x, y, s) {
+      c.beginPath(); c.moveTo(x, y + s * .3);
+      c.bezierCurveTo(x, y, x - s * .5, y, x - s * .5, y + s * .3); c.bezierCurveTo(x - s * .5, y + s * .6, x, y + s * .75, x, y + s * .95);
+      c.bezierCurveTo(x, y + s * .75, x + s * .5, y + s * .6, x + s * .5, y + s * .3); c.bezierCurveTo(x + s * .5, y, x, y, x, y + s * .3); c.closePath();
+    }
+    function escena(c, m, seed) {
+      var r = rng(seed), i, g;
+      if (m === "luz" || m === "cruz" || m === "camino") {
+        c.fillStyle = lg(c, 0, CT + 60, [[0, "#6D63C9"], [.45, "#C58FD6"], [.8, "#FFC9A8"], [1, "#FFE6B8"]]); c.fillRect(0, 0, W, CT + 100);
+        rays(c, 540, 470, 18, 900, .1, "255,240,200");
+        sun(c, 540, 450, 66);
+        cloud(c, 190, 190, 120, .5); cloud(c, 880, 130, 90, .42); cloud(c, 780, 330, 110, .32); cloud(c, 300, 360, 80, .3);
+        hills(c, 505, 22, "#8A72C0", seed + 1, CT + 100); hills(c, 540, 20, "#6B5AAA", seed + 2, CT + 100);
+        if (m === "cruz") {
+          c.fillStyle = "#5A3F9C"; c.beginPath(); c.ellipse(540, 556, 360, 96, 0, Math.PI, 0); c.fill();
+          glow(c, 540, 330, 190, "255,240,200", .7);
+          c.fillStyle = "#4B3388"; c.fillRect(522, 218, 36, 300); c.fillRect(466, 276, 148, 34);
+        }
+        if (m === "camino") {
+          c.fillStyle = "#6F8F86"; c.beginPath(); c.ellipse(540, 570, 560, 160, 0, Math.PI, 0); c.fill();
+          c.fillStyle = "#FFE7B0"; c.beginPath(); c.moveTo(500, 560); c.bezierCurveTo(330, 530, 690, 500, 560, 450); c.bezierCurveTo(520, 435, 580, 425, 545, 410); c.lineTo(536, 410);
+          c.bezierCurveTo(560, 425, 500, 440, 530, 455); c.bezierCurveTo(660, 505, 280, 535, 650, 566); c.closePath(); c.fill();
+        }
+      } else if (m === "montana") {
+        c.fillStyle = lg(c, 0, CT + 60, [[0, "#5D7BDA"], [.5, "#A99BEE"], [1, "#FFD9C2"]]); c.fillRect(0, 0, W, CT + 100);
+        sun(c, 770, 270, 56); cloud(c, 200, 160, 110, .5); cloud(c, 520, 110, 80, .35);
+        [["#8E8CDB", 0, 340], ["#6F6CC2", 1, 420], ["#4E4BA3", 2, 500]].forEach(function (L, k) {
+          c.fillStyle = L[0]; c.beginPath(); c.moveTo(-20, CT + 100);
+          var x = -20, pk = 5 + k; for (var j = 0; j <= pk; j++) { var px = -20 + (W + 40) * j / pk, py = L[2] - r() * 130 - (j % 2) * 40; c.lineTo(px, py); if (j < pk) c.lineTo(px + (W + 40) / pk / 2, L[2] + 40 + r() * 30); }
+          c.lineTo(W + 20, CT + 100); c.closePath(); c.fill();
+        });
+      } else if (m === "agua") {
+        c.fillStyle = lg(c, 0, 400, [[0, "#86B3F2"], [.6, "#D8E6FF"], [1, "#FFEBD2"]]); c.fillRect(0, 0, W, 400);
+        sun(c, 540, 372, 54); cloud(c, 200, 150, 110, .6); cloud(c, 860, 220, 95, .5);
+        hills(c, 372, 16, "#9DB3E8", seed + 3, 400);
+        c.fillStyle = lg(c, 400, CT + 100, [[0, "#9CC0F4"], [1, "#4F72C4"]]); c.fillRect(0, 400, W, CT);
+        c.fillStyle = "rgba(255,244,214,.55)"; for (i = 0; i < 12; i++) { c.fillRect(540 - (60 - i * 4) , 404 + i * 17, (60 - i * 4) * 2, 4); }
+        c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 3; for (i = 0; i < 14; i++) { var yy = 410 + i * 14 + r() * 8, xx = r() * W; c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + 40, yy - 6, xx + 90, yy); c.stroke(); }
+      } else if (m === "pastor") {
+        c.fillStyle = lg(c, 0, CT + 60, [[0, "#8EC1F4"], [.65, "#E4EEFF"], [1, "#FFF0D2"]]); c.fillRect(0, 0, W, CT + 100);
+        sun(c, 860, 190, 50); cloud(c, 260, 140, 120, .75); cloud(c, 640, 250, 90, .6);
+        hills(c, 400, 34, "#A5CE9D", seed + 4, CT + 100); hills(c, 470, 30, "#82B88A", seed + 5, CT + 100); hills(c, 520, 20, "#68A27A", seed + 6, CT + 100);
+        sheep(c, 300, 470, .9); sheep(c, 640, 505, 1.15); sheep(c, 860, 455, .6);
+        c.strokeStyle = "#8A6A4F"; c.lineWidth = 9; c.lineCap = "round"; c.beginPath(); c.moveTo(130, 580); c.lineTo(150, 420); c.bezierCurveTo(152, 370, 215, 370, 212, 418); c.stroke();
+      } else if (m === "arbol") {
+        c.fillStyle = lg(c, 0, CT + 60, [[0, "#FFB98A"], [.5, "#FFE0B8"], [1, "#DDEFC8"]]); c.fillRect(0, 0, W, CT + 100);
+        sun(c, 240, 190, 48); cloud(c, 800, 150, 100, .6);
+        hills(c, 520, 24, "#9CC58A", seed + 7, CT + 100);
+        c.fillStyle = "#7B5A4A"; c.beginPath(); c.moveTo(505, 580); c.bezierCurveTo(525, 500, 515, 440, 495, 380); c.lineTo(585, 380); c.bezierCurveTo(560, 440, 560, 500, 580, 580); c.closePath(); c.fill();
+        var cols = ["#4F9470", "#68AD7E", "#88C595", "#A9DBA6"];
+        for (i = 0; i < 46; i++) { var a = r() * 6.2832, rr = Math.sqrt(r()) * 190; c.fillStyle = cols[i % 4]; c.beginPath(); c.arc(540 + Math.cos(a) * rr * 1.25, 270 + Math.sin(a) * rr * .8, 46 + r() * 36, 0, 6.2832); c.fill(); }
+      } else if (m === "noche") {
+        c.fillStyle = lg(c, 0, CT + 60, [[0, "#16164A"], [.55, "#3A38A0"], [1, "#8C79D2"]]); c.fillRect(0, 0, W, CT + 100);
+        for (i = 0; i < 90; i++) { c.fillStyle = "rgba(255,255,255," + (.35 + r() * .65) + ")"; c.beginPath(); c.arc(r() * W, r() * 440, .8 + r() * 2.4, 0, 6.2832); c.fill(); }
+        glow(c, 780, 190, 220, "255,240,200", .45);
+        c.fillStyle = "#FFF6DA"; c.beginPath(); c.arc(780, 190, 70, 0, 6.2832); c.fill();
+        c.fillStyle = "#3A38A0"; c.beginPath(); c.arc(810, 175, 62, 0, 6.2832); c.fill();
+        hills(c, 520, 26, "#2B2A78", seed + 8, CT + 100); hills(c, 555, 18, "#1F1E5C", seed + 9, CT + 100);
+      } else if (m === "amor") {
+        c.fillStyle = lg(c, 0, CT + 60, [[0, "#D8609C"], [.55, "#F5A6C6"], [1, "#FFE2D4"]]); c.fillRect(0, 0, W, CT + 100);
+        for (i = 0; i < 26; i++) { c.fillStyle = "rgba(255,255,255," + (.1 + r() * .22) + ")"; c.beginPath(); c.arc(r() * W, r() * 540, 14 + r() * 46, 0, 6.2832); c.fill(); }
+        glow(c, 540, 300, 330, "255,240,230", .6);
+        g = c.createLinearGradient(0, 160, 0, 460); g.addColorStop(0, "rgba(255,255,255,.98)"); g.addColorStop(1, "rgba(255,214,228,.92)");
+        c.save(); c.shadowColor = "rgba(150,40,90,.35)"; c.shadowBlur = 40; c.fillStyle = g; heart(c, 540, 150, 330); c.fill(); c.restore();
+        c.fillStyle = "rgba(255,255,255,.7)"; [[260, 190, 36], [830, 250, 28], [200, 400, 22], [880, 120, 22]].forEach(function (h) { heart(c, h[0], h[1], h[2]); c.fill(); });
+      } else if (m === "palabra") {
+        c.fillStyle = lg(c, 0, CT + 60, [[0, "#4B3C9E"], [.55, "#9B7ED6"], [1, "#FFD3B8"]]); c.fillRect(0, 0, W, CT + 100);
+        rays(c, 540, 470, 20, 800, .11, "255,240,210"); glow(c, 540, 400, 300, "255,240,200", .7);
+        for (i = 0; i < 40; i++) { c.fillStyle = "rgba(255,250,225," + (.3 + r() * .6) + ")"; c.beginPath(); c.arc(100 + r() * 880, 90 + r() * 340, 1.4 + r() * 3.2, 0, 6.2832); c.fill(); }
+        c.fillStyle = "#4B3C9E"; c.beginPath(); c.moveTo(250, 520); c.lineTo(540, 560); c.lineTo(830, 520); c.lineTo(850, 560); c.lineTo(540, 606); c.lineTo(230, 560); c.closePath(); c.fill();
+        c.fillStyle = "#FFF9EA"; c.beginPath(); c.moveTo(540, 548); c.bezierCurveTo(470, 500, 330, 470, 262, 486); c.lineTo(250, 530); c.bezierCurveTo(340, 516, 460, 540, 540, 584); c.closePath(); c.fill();
+        c.fillStyle = "#FFFDF4"; c.beginPath(); c.moveTo(540, 548); c.bezierCurveTo(610, 500, 750, 470, 818, 486); c.lineTo(830, 530); c.bezierCurveTo(740, 516, 620, 540, 540, 584); c.closePath(); c.fill();
+        c.strokeStyle = "rgba(120,100,170,.28)"; c.lineWidth = 3; for (i = 0; i < 4; i++) { c.beginPath(); c.moveTo(300, 500 + i * 10); c.quadraticCurveTo(430, 492 + i * 12, 520, 546 + i * 8); c.stroke(); c.beginPath(); c.moveTo(780, 500 + i * 10); c.quadraticCurveTo(650, 492 + i * 12, 560, 546 + i * 8); c.stroke(); }
+      } else {
+        c.fillStyle = lg(c, 0, CT + 60, [[0, "#6BA2F2"], [.6, "#C9DDFF"], [1, "#FFEAD3"]]); c.fillRect(0, 0, W, CT + 100);
+        glow(c, 540, 330, 360, "255,255,255", .55);
+        cloud(c, 160, 420, 150, .7); cloud(c, 900, 440, 140, .7); cloud(c, 330, 150, 100, .5); cloud(c, 800, 130, 80, .45);
+        dove(c, 540, 330, 1.35, -0.12); dove(c, 190, 220, .55, -0.3); dove(c, 880, 270, .5, -0.2);
+        hills(c, 580, 18, "rgba(255,255,255,.55)", seed + 11, CT + 100);
+      }
+    }
+    function lineas(c, txt, maxW) {
+      var w = txt.split(" "), out = [], l = "";
+      w.forEach(function (p) { var t = l ? l + " " + p : p; if (c.measureText(t).width > maxW && l) { out.push(l); l = p; } else l = t; });
+      if (l) out.push(l); return out;
+    }
+    function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+    function cargarLogo() {
+      return new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = "logo.webp"; });
+    }
+    function fuentes() {
+      var fs = ["italic 500 40px Lora", "500 28px Figtree", "700 28px Figtree", "800 30px 'Bricolage Grotesque'"];
+      return Promise.race([Promise.all(fs.map(function (f) { return document.fonts.load(f); })), new Promise(function (ok) { setTimeout(ok, 2500); })]).catch(function () {});
+    }
+    var VERSE = "italic 500 {S}px Lora, Georgia, 'Times New Roman', serif", SANS = "{W} {S}px Figtree, system-ui, -apple-system, 'Segoe UI', sans-serif", DISP = "800 {S}px 'Bricolage Grotesque', 'Trebuchet MS', system-ui, sans-serif";
+    function f(t, s, w) { return t.replace("{S}", s).replace("{W}", w || 500); }
+    function dibujar(v, logo) {
+      var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
+      var m = motivo(v), seed = hash(v[1]);
+      c.fillStyle = "#6D63C9"; c.fillRect(0, 0, W, H);
+      escena(c, m, seed);
+      c.save(); c.shadowColor = "rgba(40,20,90,.28)"; c.shadowBlur = 40; c.shadowOffsetY = -8; c.fillStyle = "#FFFFFF"; rrect(c, 0, CT, W, H - CT + 80, 58); c.fill(); c.restore();
+      c.fillStyle = "#FFFFFF"; rrect(c, 0, CT, W, H - CT + 80, 58); c.fill();
+      c.textAlign = "center"; c.textBaseline = "alphabetic";
+      /* etiqueta del tema */
+      var tema = v[0].toUpperCase(); c.font = f(SANS, 25, 700); try { c.letterSpacing = "4px"; } catch (e) {}
+      var tw = c.measureText(tema).width + 56; c.fillStyle = "rgba(107,63,208,.1)"; rrect(c, 540 - tw / 2, CT + 38, tw, 52, 26); c.fill();
+      c.fillStyle = "#6B3FD0"; c.fillText(tema, 540 + 2, CT + 73); try { c.letterSpacing = "0px"; } catch (e) {}
+      /* ajuste del texto */
+      var top = CT + 150, avail = 1170 - top, vs = 54, L1, L2, rs, lh1, lh2, total;
+      var texto = "“" + v[2] + "”", ref = v[1] + " · Reina-Valera 1960";
+      for (; vs >= 28; vs -= 2) {
+        c.font = f(VERSE, vs); L1 = lineas(c, texto, 900); lh1 = vs * 1.36;
+        rs = Math.max(26, Math.round(vs * .62)); c.font = f(SANS, rs, 500); L2 = lineas(c, v[3], 880); lh2 = rs * 1.42;
+        total = L1.length * lh1 + 30 + 34 + 44 + L2.length * lh2;
+        if (total <= avail) break;
+      }
+      var y = top + Math.max(0, (avail - total) / 2) + vs;
+      c.fillStyle = "#2A2150"; c.font = f(VERSE, vs); L1.forEach(function (l) { c.fillText(l, 540, y); y += lh1; });
+      y += 4; c.fillStyle = "#6B3FD0"; c.font = f(SANS, 28, 700); c.fillText(ref, 540, y); y += 38;
+      c.fillStyle = "rgba(107,63,208,.35)"; rrect(c, 510, y, 60, 5, 3); c.fill(); y += 44;
+      c.fillStyle = "#5B4F8F"; c.font = f(SANS, rs, 500); L2.forEach(function (l) { c.fillText(l, 540, y); y += lh2; });
+      /* pie */
+      c.fillStyle = "#F1ECFB"; c.fillRect(0, H - 120, W, 120);
+      var t1 = "Mi Refugio", t2 = "mirefugioencristo.com";
+      c.font = f(DISP, 32); var a = c.measureText(t1).width; c.font = f(SANS, 24, 500); var b2 = c.measureText(t2).width;
+      var lw = logo ? 76 * logo.width / logo.height : 0, bw = Math.max(a, b2), tot = lw + (logo ? 18 : 0) + bw, x0 = 540 - tot / 2;
+      if (logo) c.drawImage(logo, x0, H - 60 - 38, lw, 76);
+      var tx = x0 + lw + (logo ? 18 : 0); c.textAlign = "left";
+      c.fillStyle = "#2A2150"; c.font = f(DISP, 32); c.fillText(t1, tx, H - 66);
+      c.fillStyle = "#6B3FD0"; c.font = f(SANS, 24, 500); c.fillText(t2, tx, H - 32);
+      return cv;
+    }
+    window.__vdImagen = dibujar;
+    var btn = $("vImg"); if (!btn) return;
+    btn.addEventListener("click", function () {
+      var v = cur, out = $("vToast"), txt = btn.textContent;
+      if (!v) return; btn.disabled = true; btn.textContent = "Creando imagen…"; out.textContent = "";
+      Promise.all([fuentes(), cargarLogo()]).then(function (r) {
+        var cv = dibujar(v, r[1]);
+        cv.toBlob(function (blob) {
+          btn.disabled = false; btn.textContent = txt;
+          if (!blob) { out.textContent = "No se pudo crear la imagen en este dispositivo."; return; }
+          var name = "mi-refugio-" + norm(v[1]).trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".png";
+          var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+          try {
+            var file = new File([blob], name, { type: "image/png" });
+            if (ios && navigator.canShare && navigator.canShare({ files: [file] })) {
+              navigator.share({ files: [file] }).then(function () { out.textContent = "Elige “Guardar imagen” para tenerla en tus fotos."; }, function () {});
+              return;
+            }
+          } catch (e) {}
+          var url = URL.createObjectURL(blob), a = document.createElement("a");
+          a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          out.textContent = "Imagen descargada: " + name;
+        }, "image/png");
+      }).catch(function () { btn.disabled = false; btn.textContent = txt; out.textContent = "No se pudo crear la imagen."; });
+    });
+  })();
 
   /* Tarjeta del versículo de hoy: aparece una vez al día al abrir */
   (function () {
