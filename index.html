@@ -8,6 +8,7 @@
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://mirefugioencristo.com/">
 <meta name="theme-color" content="#6B3FD0">
+<meta name="refugio-version" content="20261222185721">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_LA">
 <meta property="og:site_name" content="Mi Refugio">
@@ -2164,6 +2165,35 @@
         } catch (e) {}
       });
     }
+    /* Versión nueva del contenido: compara la marca de la página con la publicada */
+    (function () {
+      var mv = document.querySelector('meta[name="refugio-version"]'), VER = mv && mv.content, aviso = null;
+      if (!VER || !/^https?:$/.test(location.protocol)) return;
+      function mostrarAviso() {
+        if (aviso) return;
+        aviso = document.createElement("div"); aviso.setAttribute("role", "status");
+        aviso.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;gap:12px;align-items:center;max-width:calc(100% - 24px);padding:12px 14px 12px 18px;border-radius:999px;background:var(--fg);color:var(--bg);box-shadow:0 12px 32px rgba(20,10,50,.35);font:600 .95rem var(--font-body)";
+        var t = document.createElement("span"); t.textContent = "Hay una versión nueva";
+        var b = document.createElement("button"); b.type = "button"; b.textContent = "Actualizar";
+        b.style.cssText = "border:0;border-radius:999px;padding:9px 16px;font:800 .9rem var(--font-body);background:var(--accent);color:#fff;cursor:pointer";
+        b.addEventListener("click", function () { location.reload(); });
+        aviso.appendChild(t); aviso.appendChild(b); document.body.appendChild(aviso);
+      }
+      function revisar(auto) {
+        if (!navigator.onLine) return;
+        fetch("index.html?v=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+          var m = t.match(/name="refugio-version" content="([^"]+)"/);
+          if (!m || m[1] === VER) return;
+          var ae = document.activeElement, escribiendo = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName), ya = "";
+          try { ya = sessionStorage.getItem("refugio-recarga") || ""; } catch (e) {}
+          if (auto && ya !== m[1] && !escribiendo && dlg.hidden) { try { sessionStorage.setItem("refugio-recarga", m[1]); } catch (e) {} location.reload(); }
+          else mostrarAviso();
+        }).catch(function () {});
+      }
+      setTimeout(function () { revisar(true); }, 2500);
+      setInterval(function () { revisar(false); }, 600000);
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) revisar(true); });
+    })();
     var oculta = 0;
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) { oculta = Date.now(); return; }
