@@ -8,7 +8,7 @@
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://mirefugioencristo.com/">
 <meta name="theme-color" content="#6B3FD0">
-<meta name="refugio-version" content="20261222190150">
+<meta name="refugio-version" content="20261222191219">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_LA">
 <meta property="og:site_name" content="Mi Refugio">
@@ -1819,7 +1819,7 @@
       }
     }
     /* ---------- Escenas en 3D (three.js se carga solo al pedir la imagen) ---------- */
-    var S3 = { w: 1080, h: 1000, k: 1.5 };
+    var S3 = { w: 1080, h: 1920, k: 1 };
     function cargar3D() {
       return new Promise(function (ok) {
         if (window.THREE) return ok(true);
@@ -1835,7 +1835,7 @@
         rd.setPixelRatio(1); rd.setSize(Math.round(S3.w * S3.k), Math.round(S3.h * S3.k), false);
         rd.shadowMap.enabled = true; rd.shadowMap.type = T.PCFSoftShadowMap;
         rd.toneMapping = T.ACESFilmicToneMapping; rd.toneMappingExposure = 1.0; rd.outputColorSpace = T.SRGBColorSpace;
-        var sc = new T.Scene(), cam = new T.PerspectiveCamera(38, S3.w / S3.h, .1, 300);
+        var sc = new T.Scene(), cam = new T.PerspectiveCamera(38, 1080 / 1000, .1, 300); cam.setViewOffset(1080, 1000, 0, 60, 1080, 1920);
         var CA = new T.Color(), CB = new T.Color();
         var lerpc = function (a, b, t) { CA.set(a); CB.set(b); return CA.lerp(CB, Math.max(0, Math.min(1, t))); };
         var mat = function (col, o) { var mm = new T.MeshStandardMaterial(Object.assign({ color: col, roughness: .7, metalness: 0 }, o || {})); borrar.push(mm); return mm; };
@@ -2051,39 +2051,44 @@
       var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
       var m = motivo(v), seed = hash(v[1]);
       c.fillStyle = "#6D63C9"; c.fillRect(0, 0, W, H);
-      if (c3) c.drawImage(c3, 0, 0, W, S3.h);
+      if (c3) c.drawImage(c3, 0, 0, W, H);
       else {
         var tmp = document.createElement("canvas"); tmp.width = W; tmp.height = CT2 + 100; var tc = tmp.getContext("2d"); escena(tc, m, seed);
-        var px = tc.getImageData(540, 0, 1, 1).data; c.fillStyle = "rgb(" + px[0] + "," + px[1] + "," + px[2] + ")"; c.fillRect(0, 0, W, CT - CT2 + 30);
-        c.drawImage(tmp, 0, CT - CT2);
+        var p1 = tc.getImageData(540, 0, 1, 1).data, p2 = tc.getImageData(20, CT2 - 40, 1, 1).data, oy = 150;
+        c.fillStyle = "rgb(" + p1[0] + "," + p1[1] + "," + p1[2] + ")"; c.fillRect(0, 0, W, oy + 30);
+        c.drawImage(tmp, 0, oy);
+        c.fillStyle = "rgb(" + p2[0] + "," + p2[1] + "," + p2[2] + ")"; c.fillRect(0, oy + CT2 - 30, W, H);
       }
-      c.save(); c.shadowColor = "rgba(40,20,90,.3)"; c.shadowBlur = 44; c.shadowOffsetY = -8; c.fillStyle = "#FFFFFF"; rrect(c, 0, CT, W, H - CT + 80, 60); c.fill(); c.restore();
-      c.fillStyle = "#FFFFFF"; rrect(c, 0, CT, W, H - CT + 80, 60); c.fill();
+      /* panel de cristal en el centro */
+      var PT = 760, PB = 1620, PX = 50, PW = W - 2 * PX;
+      c.save(); rrect(c, PX, PT, PW, PB - PT, 56); c.clip();
+      try { c.filter = "blur(22px)"; c.drawImage(cv, -40, -40, W + 80, H + 80); c.filter = "none"; } catch (e) {}
+      c.fillStyle = "rgba(255,255,255,.74)"; c.fillRect(PX, PT, PW, PB - PT); c.restore();
+      c.save(); c.strokeStyle = "rgba(255,255,255,.85)"; c.lineWidth = 3; rrect(c, PX, PT, PW, PB - PT, 56); c.stroke(); c.restore();
       c.textAlign = "center"; c.textBaseline = "alphabetic";
-      var tema = v[0].toUpperCase(); c.font = f(SANS, 26, 700); try { c.letterSpacing = "4px"; } catch (e) {}
-      var tw = c.measureText(tema).width + 60; c.fillStyle = "rgba(107,63,208,.1)"; rrect(c, 540 - tw / 2, CT + 40, tw, 56, 28); c.fill();
-      c.fillStyle = "#6B3FD0"; c.fillText(tema, 540 + 2, CT + 78); try { c.letterSpacing = "0px"; } catch (e) {}
-      var top = CT + 150, avail = 1500 - top, vs = 58, L1, L2, rs, lh1, lh2, total;
+      var tema = v[0].toUpperCase(); c.font = f(SANS, 28, 700); try { c.letterSpacing = "5px"; } catch (e) {}
+      var tw = c.measureText(tema).width + 70, py = PT + 46; c.fillStyle = "rgba(107,63,208,.14)"; rrect(c, 540 - tw / 2, py, tw, 60, 30); c.fill();
+      c.fillStyle = "#5A2FC0"; c.fillText(tema, 540 + 2, py + 41); try { c.letterSpacing = "0px"; } catch (e) {}
+      var top = py + 60 + 24, avail = 1490 - top, vs = 76, L1, L2, rs, lh1, lh2, total;
       var texto = "\u201c" + v[2] + "\u201d", ref = v[1] + " \u00b7 Reina-Valera 1960";
-      for (; vs >= 28; vs -= 2) {
-        c.font = f(VERSE, vs); L1 = lineas(c, texto, 900); lh1 = vs * 1.36;
-        rs = Math.max(27, Math.round(vs * .62)); c.font = f(SANS, rs, 500); L2 = lineas(c, v[3], 880); lh2 = rs * 1.42;
-        total = L1.length * lh1 + 30 + 34 + 44 + L2.length * lh2;
+      for (; vs >= 34; vs -= 2) {
+        c.font = f(VERSE, vs); L1 = lineas(c, texto, 880); lh1 = vs * 1.3;
+        rs = Math.max(30, Math.round(vs * .5)); c.font = f(SANS, rs, 500); L2 = lineas(c, v[3], 880); lh2 = rs * 1.4;
+        total = L1.length * lh1 + 20 + 40 + 40 + L2.length * lh2;
         if (total <= avail) break;
       }
       var y = top + Math.max(0, (avail - total) / 2) + vs;
-      c.fillStyle = "#2A2150"; c.font = f(VERSE, vs); L1.forEach(function (l) { c.fillText(l, 540, y); y += lh1; });
-      y += 4; c.fillStyle = "#6B3FD0"; c.font = f(SANS, 29, 700); c.fillText(ref, 540, y); y += 38;
-      c.fillStyle = "rgba(107,63,208,.35)"; rrect(c, 510, y, 60, 5, 3); c.fill(); y += 44;
-      c.fillStyle = "#5B4F8F"; c.font = f(SANS, rs, 500); L2.forEach(function (l) { c.fillText(l, 540, y); y += lh2; });
-      c.fillStyle = "#F1ECFB"; c.fillRect(0, 1550, W, H - 1550);
+      c.fillStyle = "#1F1745"; c.font = f(VERSE, vs); L1.forEach(function (l) { c.fillText(l, 540, y); y += lh1; });
+      y += 6; c.fillStyle = "#5A2FC0"; c.font = f(SANS, 32, 700); c.fillText(ref, 540, y); y += 38;
+      c.fillStyle = "rgba(90,47,192,.4)"; rrect(c, 510, y, 60, 5, 3); c.fill(); y += 44;
+      c.fillStyle = "#3E3470"; c.font = f(SANS, rs, 500); L2.forEach(function (l) { c.fillText(l, 540, y); y += lh2; });
       var t1 = "Mi Refugio", t2 = "mirefugioencristo.com";
-      c.font = f(DISP, 34); var a1 = c.measureText(t1).width; c.font = f(SANS, 25, 500); var b2 = c.measureText(t2).width;
-      var lw = logo ? 80 * logo.width / logo.height : 0, bw = Math.max(a1, b2), tot = lw + (logo ? 20 : 0) + bw, x0 = 540 - tot / 2;
-      if (logo) c.drawImage(logo, x0, 1566, lw, 80);
+      c.font = f(DISP, 36); var a1 = c.measureText(t1).width; c.font = f(SANS, 26, 500); var b2 = c.measureText(t2).width;
+      var lw = logo ? 84 * logo.width / logo.height : 0, bw = Math.max(a1, b2), tot = lw + (logo ? 20 : 0) + bw, x0 = 540 - tot / 2, fy = PB - 118;
+      if (logo) c.drawImage(logo, x0, fy, lw, 84);
       var tx = x0 + lw + (logo ? 20 : 0); c.textAlign = "left";
-      c.fillStyle = "#2A2150"; c.font = f(DISP, 34); c.fillText(t1, tx, 1604);
-      c.fillStyle = "#6B3FD0"; c.font = f(SANS, 25, 500); c.fillText(t2, tx, 1638);
+      c.fillStyle = "#1F1745"; c.font = f(DISP, 36); c.fillText(t1, tx, fy + 38);
+      c.fillStyle = "#5A2FC0"; c.font = f(SANS, 26, 500); c.fillText(t2, tx, fy + 72);
       return cv;
     }
     window.__vdImagen = dibujar; window.__vd3d = { cargar: cargar3D, render: render3D, motivo: motivo };
